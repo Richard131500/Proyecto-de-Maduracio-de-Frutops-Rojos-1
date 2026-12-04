@@ -1,17 +1,12 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
-#include "DHT.h"
+#include <Wire.h>
+#include "Adafruit_SHT4x.h"
 
-#define DHTPIN 4
-#define DHTTYPE DHT22
+Adafruit_SHT4x sht4 = Adafruit_SHT4x();
 
-DHT dht(DHTPIN, DHTTYPE);
-
-// Red virtual de Wokwi
 const char* ssid     = "Wokwi-GUEST";
 const char* password = "";
-
-// Clave de escritura de tu canal en ThingSpeak
 String writeAPIKey   = "UY7S0A8PA5WAPQPJ";
 
 void conectarWiFi() {
@@ -33,36 +28,43 @@ void conectarWiFi() {
   if (WiFi.status() == WL_CONNECTED) {
     Serial.println("\nWi-Fi Conectado! IP: " + WiFi.localIP().toString());
   } else {
-    Serial.print("\nFallo Wi-Fi (estado: ");
-    Serial.print(WiFi.status());
-    Serial.println("). Reintentando en el proximo ciclo...");
+    Serial.println("\nFallo Wi-Fi. Reintentando en el proximo ciclo...");
   }
 }
 
 void setup() {
   Serial.begin(115200);
-  dht.begin();
-  delay(2000);
+  delay(1000);
+
+  Wire.begin(21, 22);
+
+  if (!sht4.begin()) {
+    Serial.println("Error: Sensor SHT40/SHT41 no encontrado en bus I2C (0x44).");
+    while (1) delay(10);
+  }
+
+  sht4.setPrecision(SHT4X_HIGH_PRECISION);
+  sht4.setHeater(SHT4X_NO_HEATER);
+  Serial.println("Sensor SHT40/SHT41 inicializado correctamente.");
+
   conectarWiFi();
 }
 
 void loop() {
-  // 1. Verificar conexión Wi-Fi
   if (WiFi.status() != WL_CONNECTED) {
     conectarWiFi();
   }
 
-  // 2. Lectura del sensor DHT22
-  float humedad = dht.readHumidity();
-  float temperatura = dht.readTemperature();
-
-  if (isnan(humedad) || isnan(temperatura)) {
-    Serial.println("Error al leer el sensor DHT22.");
+  sensors_event_t humidity, temp;
+  if (!sht4.getEvent(&humidity, &temp)) {
+    Serial.println("Error al leer el sensor SHT40/SHT41.");
     delay(3000);
     return;
   }
 
-  // 3. Edge Computing: diagnóstico local de frutos rojos
+  float temperatura = temp.temperature;
+  float humedad = humidity.relative_humidity;
+
   int estadoFruto = 1;
   String diag = "ESTADO: Condiciones ideales de conservacion";
 
@@ -74,12 +76,11 @@ void loop() {
     diag = "ALERTA: Ambiente seco, riesgo de deshidratacion";
   }
 
-  Serial.println("\n--- Diagnostico en el Borde (Edge) ---");
+  Serial.println("\n--- Diagnostico en el Borde (Edge) [SHT4x] ---");
   Serial.print("Temperatura: "); Serial.print(temperatura, 2); Serial.println(" C");
   Serial.print("Humedad: ");     Serial.print(humedad, 2);     Serial.println(" %");
   Serial.println(diag);
 
-  // 4. Envío de datos a ThingSpeak
   if (WiFi.status() == WL_CONNECTED) {
     HTTPClient http;
     String url = "http://api.thingspeak.com/update?api_key=" + writeAPIKey +
@@ -89,7 +90,6 @@ void loop() {
 
     http.begin(url);
     int httpCode = http.GET();
-
     if (httpCode > 0) {
       Serial.print("Codigo HTTP: "); Serial.println(httpCode);
       Serial.print("Entrada ThingSpeak #: "); Serial.println(http.getString());
@@ -99,6 +99,5 @@ void loop() {
     http.end();
   }
 
-  // 5. Espera de 20 segundos (respeta el limite de 15 s de ThingSpeak)
   delay(20000);
 }
