@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "author": "Reyes De Anda Ricardo Vladimir",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht1",
+      "top": -24,
+      "left": -161.7,
+      "rotate": 270,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "dht1:GND", "esp:GND.2", "black", [ "h0" ] ],
+    [ "dht1:VCC", "esp:3V3", "red", [ "h67.2", "v-19.2" ] ],
+    [ "dht1:SDA", "esp:4", "green", [ "h38.4", "v-0.1" ] ]
+  ],
+  "dependencies": {}
+}
